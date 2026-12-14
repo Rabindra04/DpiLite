@@ -1,0 +1,7 @@
+build*/
+*.o
+*.a
+*.exe
+*.pcap
+.cache/
+compile_commands.json
