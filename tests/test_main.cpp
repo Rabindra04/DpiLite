@@ -9,15 +9,12 @@
 #include <string>
 #include <utility>
 #include <vector>
-
 #include "dpilite/endian.h"
 #include "dpilite/flow_key.h"
 #include "dpilite/packet.h"
 #include "dpilite/pcap_reader.h"
-
 using namespace dpilite;
 using Bytes = std::vector<uint8_t>;
-
 // ---------------------------------------------------------------- mini framework
 struct TestCase { const char* name; std::function<void()> fn; };
 static std::vector<TestCase>& registry() { static std::vector<TestCase> r; return r; }

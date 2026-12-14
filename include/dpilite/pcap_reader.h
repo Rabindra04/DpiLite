@@ -3,7 +3,6 @@
 #include <fstream>
 #include <string>
 #include <vector>
-
 namespace dpilite {
 
 enum LinkType : uint32_t {

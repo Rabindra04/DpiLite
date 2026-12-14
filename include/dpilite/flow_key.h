@@ -1,9 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <cstring>
-
 #include "dpilite/packet.h"
-
 namespace dpilite {
 
 // A flow is a *bidirectional* conversation. Both directions of a connection
@@ -24,7 +22,6 @@ enum class Direction : uint8_t {
     Forward,  // packet travelled lo -> hi
     Reverse,  // packet travelled hi -> lo
 };
-
 struct FlowId {
     FlowKey key;
     Direction dir = Direction::Forward;

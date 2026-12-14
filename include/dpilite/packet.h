@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-
 namespace dpilite {
 
 // IPv4 or IPv6 address in one fixed-size value type (v4 uses the first 4 bytes).

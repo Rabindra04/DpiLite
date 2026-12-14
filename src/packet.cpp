@@ -1,13 +1,9 @@
 #include "dpilite/packet.h"
-
 #include <algorithm>
 #include <cstdio>
-
 #include "dpilite/endian.h"
 #include "dpilite/pcap_reader.h"
-
 namespace dpilite {
-
 namespace {
 
 constexpr uint16_t ET_IPV4 = 0x0800;

@@ -2,13 +2,10 @@
 #include <cstdio>
 #include <map>
 #include <string>
-
 #include "dpilite/flow_key.h"
 #include "dpilite/packet.h"
 #include "dpilite/pcap_reader.h"
-
 using namespace dpilite;
-
 int main(int argc, char** argv) {
     if (argc < 2) {
         std::fprintf(stderr, "usage: %s <capture.pcap> [-q]\n", argv[0]);

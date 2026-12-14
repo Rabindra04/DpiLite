@@ -1,9 +1,6 @@
 #include "dpilite/pcap_reader.h"
-
 #include "dpilite/endian.h"
-
 namespace dpilite {
-
 namespace {
 // Hard cap so a corrupt length field can't make us allocate gigabytes.
 constexpr uint32_t kMaxRecordLen = 262144;

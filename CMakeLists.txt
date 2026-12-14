@@ -1,13 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
 project(dpilite VERSION 0.1 LANGUAGES CXX)
-
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
-
 option(DPILITE_SANITIZE "Build with ASan + UBSan" OFF)
 option(DPILITE_TSAN "Build with ThreadSanitizer" OFF)
 
