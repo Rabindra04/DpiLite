@@ -1,102 +1,20 @@
-// Dependency-free test runner. Add a TEST(...) and it is picked up automatically.
-#include <cstdio>
-#include <cstdlib>
+// Phase 1 tests: packet parser, address formatting, flow key, sharding, pcap reader.
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <functional>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
+
 #include "dpilite/endian.h"
 #include "dpilite/flow_key.h"
 #include "dpilite/packet.h"
 #include "dpilite/pcap_reader.h"
+#include "test_framework.h"
+#include "test_helpers.h"
+
 using namespace dpilite;
-using Bytes = std::vector<uint8_t>;
-// ---------------------------------------------------------------- mini framework
-struct TestCase { const char* name; std::function<void()> fn; };
-static std::vector<TestCase>& registry() { static std::vector<TestCase> r; return r; }
-static int g_failures = 0;
-struct Registrar { Registrar(const char* n, std::function<void()> f) { registry().push_back({n, std::move(f)}); } };
-
-#define TEST(name) \
-    static void name(); \
-    static Registrar reg_##name(#name, name); \
-    static void name()
-
-#define CHECK(cond) \
-    do { if (!(cond)) { std::printf("    FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); ++g_failures; } } while (0)
-
-// ---------------------------------------------------------------- packet builders
-static void put8(Bytes& b, uint8_t v) { b.push_back(v); }
-static void put16(Bytes& b, uint16_t v) { b.push_back(static_cast<uint8_t>(v >> 8)); b.push_back(static_cast<uint8_t>(v & 0xff)); }
-static void put32(Bytes& b, uint32_t v) { put16(b, static_cast<uint16_t>(v >> 16)); put16(b, static_cast<uint16_t>(v & 0xffff)); }
-static void append(Bytes& b, const Bytes& o) { b.insert(b.end(), o.begin(), o.end()); }
-
-static Bytes payload_of(size_t n) {
-    Bytes p(n);
-    for (size_t i = 0; i < n; ++i) p[i] = static_cast<uint8_t>('a' + i % 26);
-    return p;
-}
-
-static Bytes tcp_seg(uint16_t sp, uint16_t dp, uint8_t flags, const Bytes& payload) {
-    Bytes b;
-    put16(b, sp); put16(b, dp); put32(b, 1000); put32(b, 2000);
-    put8(b, 5 << 4); put8(b, flags); put16(b, 65535); put16(b, 0); put16(b, 0);
-    append(b, payload);
-    return b;
-}
-
-static Bytes udp_dgram(uint16_t sp, uint16_t dp, const Bytes& payload) {
-    Bytes b;
-    put16(b, sp); put16(b, dp); put16(b, static_cast<uint16_t>(8 + payload.size())); put16(b, 0);
-    append(b, payload);
-    return b;
-}
-
-static Bytes ipv4(uint32_t src, uint32_t dst, uint8_t proto, const Bytes& l4, uint16_t frag = 0) {
-    Bytes b;
-    put8(b, 0x45); put8(b, 0); put16(b, static_cast<uint16_t>(20 + l4.size()));
-    put16(b, 1); put16(b, frag); put8(b, 64); put8(b, proto); put16(b, 0);
-    put32(b, src); put32(b, dst);
-    append(b, l4);
-    return b;
-}
-
-static Bytes ipv6(const Bytes& src, const Bytes& dst, uint8_t next, const Bytes& rest) {
-    Bytes b;
-    put32(b, 0x60000000); put16(b, static_cast<uint16_t>(rest.size())); put8(b, next); put8(b, 64);
-    append(b, src);
-    append(b, dst);
-    append(b, rest);
-    return b;
-}
-
-// Ethernet frame; `tags` are (TPID, VLAN id) pairs, outermost first.
-static Bytes eth(uint16_t ethertype, const Bytes& l3,
-                 const std::vector<std::pair<uint16_t, uint16_t>>& tags = {}) {
-    Bytes b(12, 0xaa);
-    for (const auto& t : tags) { put16(b, t.first); put16(b, t.second); }
-    put16(b, ethertype);
-    append(b, l3);
-    return b;
-}
-
-static Bytes v6addr(uint16_t last) {
-    Bytes a = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    a[14] = static_cast<uint8_t>(last >> 8);
-    a[15] = static_cast<uint8_t>(last & 0xff);
-    return a;
-}
-
-static const uint32_t IP_A = (192u << 24) | (168u << 16) | (1u << 8) | 100u;
-static const uint32_t IP_B = (93u << 24) | (184u << 16) | (216u << 8) | 34u;
-
-static ParseStatus parse_eth(const Bytes& f, ParsedPacket& p) {
-    return parse_packet(f.data(), f.size(), LINKTYPE_ETHERNET, p);
-}
 
 // ---------------------------------------------------------------- parser tests
 TEST(parses_ipv4_tcp) {
@@ -381,19 +299,4 @@ TEST(pcap_reader_reports_errors) {
     PcapPacket pk;
     CHECK(!r.next(pk));
     CHECK(!r.error().empty());
-}
-
-// ---------------------------------------------------------------- runner
-int main() {
-    int run = 0, failed_tests = 0;
-    for (const auto& t : registry()) {
-        const int before = g_failures;
-        t.fn();
-        ++run;
-        const bool ok = g_failures == before;
-        if (!ok) ++failed_tests;
-        std::printf("[%s] %s\n", ok ? " ok " : "FAIL", t.name);
-    }
-    std::printf("\n%d tests, %d failed\n", run, failed_tests);
-    return failed_tests == 0 ? 0 : 1;
 }
