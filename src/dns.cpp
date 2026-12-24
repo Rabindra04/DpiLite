@@ -1,57 +1,64 @@
 #include "dpilite/dns.h"
-
 #include "dpilite/reader.h"
-
 namespace dpilite {
-
-// ============================================================================================
-// YOUR TASK: implement extract_dns_query_name().
+// Returns the name from the first question of a DNS message (RFC 1035, section 4), or nullopt
+// if the message is truncated or invalid. Works for queries and responses, since a response
+// repeats the question.
 //
-// Test it with:   ./build/dpilite_dns_tests        (all of them must pass)
-// And under ASan: cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DDPILITE_SANITIZE=ON
-//                 cmake --build build-san && ./build-san/dpilite_dns_tests
-//
-// WHAT A DNS MESSAGE LOOKS LIKE (RFC 1035, section 4)
-//   Header, 12 bytes:  ID(2) FLAGS(2) QDCOUNT(2) ANCOUNT(2) NSCOUNT(2) ARCOUNT(2)
-//   Then QDCOUNT questions:  NAME  QTYPE(2)  QCLASS(2)
-//   Responses repeat the question, so the same function works for queries and responses.
-//
-// HOW A NAME IS ENCODED
-//   A sequence of labels, each:  length byte, then that many bytes.  Ends with a zero byte.
-//     www.example.com  ->  03 'w' 'w' 'w'  07 'e' 'x' 'a' 'm' 'p' 'l' 'e'  03 'c' 'o' 'm'  00
-//   The top two bits of a length byte mean:
-//     00xxxxxx  ordinary label, length 0..63
-//     11xxxxxx  COMPRESSION POINTER: this byte and the next form a 14-bit offset from the
-//               START OF THE DNS MESSAGE; the rest of the name continues there. A pointer ends
-//               the name (there is no zero byte after it).
-//     01 / 10   reserved: treat the message as invalid.
-//
-// RULES THE TESTS EXPECT
-//   1. Return the first question's name: lower-case, labels joined with '.', no trailing dot.
-//   2. Return nullopt if QDCOUNT is 0, if the name is the root (empty), or if QTYPE/QCLASS
-//      (the 4 bytes after the name) are not fully present.
-//   3. Return nullopt if the buffer ends anywhere in the middle of the header or the name.
-//   4. Pointers may point anywhere inside the message. Follow at most 8 of them, otherwise
-//      return nullopt. (A pointer to itself must not hang or crash.)
-//      After the FIRST pointer, the question's own bytes continue right after the 2 pointer
-//      bytes, so remember where to resume.
-//   5. The dotted name may be at most 253 characters, otherwise nullopt.
-//   6. Each label byte must be 0x21..0x7E and not '.', otherwise nullopt. (Underscore is fine,
-//      e.g. "_dmarc.example.com".)
-//
-// HINTS
-//   - dpilite/reader.h has a bounds-checked cursor: u8(), u16(), skip(), seek(), ok().
-//     Read the header with it and check ok() once.
-//   - Keep two positions: where you are reading now, and where to resume after the first pointer.
-//   - Write the loop so that every iteration either consumes a label or follows a pointer, and
-//     both are bounded. That is what rules out infinite loops.
-//   - Run the garbage test under ASan before you trust it.
-// ============================================================================================
+// A name is a series of labels (length byte + bytes), ended by a zero byte or by a compression
+// pointer (two bytes, top bits 11, remaining 14 bits = offset from the start of the message).
 std::optional<std::string> extract_dns_query_name(const uint8_t* data, size_t len) {
-    (void)data;
-    (void)len;
-    // TODO(you): replace this with a real implementation.
-    return std::nullopt;
-}
+    constexpr int kMaxJumps = 8;      // more pointers than this is a loop or an attack
+    constexpr size_t kMaxName = 253;  // longest legal dotted name
 
+    // Header: ID(2) FLAGS(2) QDCOUNT(2) ANCOUNT(2) NSCOUNT(2) ARCOUNT(2)
+    Reader r(data, len);
+    r.skip(4);
+    const uint16_t qdcount = r.u16();
+    r.skip(6);
+    if (!r.ok() || qdcount == 0) return std::nullopt;
+
+    std::string name;
+    size_t resume = 0;  // where the question continues after the first pointer
+    bool jumped = false;
+    int jumps = 0;
+
+    for (;;) {
+        const uint8_t lead = r.u8();
+        if (!r.ok()) return std::nullopt;  // ran off the end
+        if (lead == 0) break;              // end of name
+
+        const uint8_t kind = lead & 0xC0;
+        if (kind == 0xC0) {
+            // Compression pointer: 14-bit offset from the start of the message.
+            const uint8_t low = r.u8();
+            if (!r.ok() || ++jumps > kMaxJumps) return std::nullopt;
+            if (!jumped) {
+                resume = r.pos();  // the question's own bytes continue after these 2 bytes
+                jumped = true;
+            }
+            if (!r.seek((static_cast<size_t>(lead & 0x3F) << 8) | low)) return std::nullopt;
+            continue;
+        }
+        if (kind != 0) return std::nullopt;  // 01 and 10 are reserved
+
+        // Ordinary label of `lead` bytes (1..63).
+        if (!name.empty()) name += '.';
+        for (uint8_t i = 0; i < lead; ++i) {
+            uint8_t c = r.u8();
+            if (!r.ok()) return std::nullopt;
+            if (c < 0x21 || c > 0x7e || c == '.') return std::nullopt;  // printable, no spaces or dots
+            if (c >= 'A' && c <= 'Z') c = static_cast<uint8_t>(c + ('a' - 'A'));
+            name += static_cast<char>(c);
+        }
+        if (name.size() > kMaxName) return std::nullopt;
+    }
+
+    if (name.empty()) return std::nullopt;  // the root name "." is not a query we care about
+
+    // QTYPE(2) QCLASS(2) follow the name in the question, after the pointer if there was one.
+    if (jumped && !r.seek(resume)) return std::nullopt;
+    if (!r.skip(4)) return std::nullopt;
+    return name;
+}
 }  // namespace dpilite
