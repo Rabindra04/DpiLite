@@ -1,5 +1,4 @@
-// DNS extractor tests. Built into their own binary (dpilite_dns_tests) so you can write
-// src/dns.cpp at your own pace while the rest of the suite stays green.
+// DNS query-name extractor tests.
 #include <cstdlib>
 
 #include "dpilite/dns.h"

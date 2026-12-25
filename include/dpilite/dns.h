@@ -7,9 +7,8 @@
 namespace dpilite {
 
 // Returns the name from the FIRST question of a DNS message (a UDP payload), or nullopt.
-// See the long comment in src/dns.cpp for the exact rules the tests expect.
-//
-// This function is yours to write. Until you do, it returns nullopt for everything.
+// The name is lower-cased with no trailing dot. Truncated or invalid messages, a root name,
+// more than 8 compression pointers, or a name over 253 characters all give nullopt.
 std::optional<std::string> extract_dns_query_name(const uint8_t* data, size_t len);
 
 }  // namespace dpilite

@@ -112,9 +112,8 @@ TEST(flow_dns_is_classified_on_port_53) {
     put16(q, 1); put16(q, 1);
     FlowTable t;
     FlowEntry* e = feed(t, udp_frame(IP_A, 53000, IP_B, 53, q), SEC);
-    // Until the DNS extractor is implemented this stays Unknown; afterwards it must be Dns.
-    CHECK(e != nullptr);
-    if (e->app == AppProto::Dns) CHECK(e->hostname == "a.io");
+    CHECK(e && e->app == AppProto::Dns && e->hostname == "a.io");
+    CHECK(t.stats().dns == 1);
 }
 
 TEST(flow_udp_not_on_53_is_not_dns) {

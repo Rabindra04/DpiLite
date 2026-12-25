@@ -31,8 +31,7 @@ You need a C++17 compiler and CMake.
 cmake -S . -B build
 cmake --build build
 
-./build/dpilite_tests              # should print: 69 tests, 0 failed
-./build/dpilite_dns_tests          # should print: 15 tests, 0 failed
+./build/dpilite_tests              # should print: 84 tests, 0 failed
 ./build/dpidump capture.pcap       # one line per packet, then a summary
 ./build/dpidump capture.pcap -q --flows   # just the flow report
 ```
@@ -43,5 +42,4 @@ To build with the sanitizers on (this is how I check for memory bugs):
 cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DDPILITE_SANITIZE=ON
 cmake --build build-san
 ./build-san/dpilite_tests
-./build-san/dpilite_dns_tests
 ```

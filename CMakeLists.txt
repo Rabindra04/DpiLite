@@ -41,12 +41,8 @@ add_executable(dpilite_tests
   tests/test_main.cpp
   tests/test_tls.cpp
   tests/test_http.cpp
-  tests/test_flow_table.cpp)
+  tests/test_flow_table.cpp
+  tests/test_dns.cpp)
 target_link_libraries(dpilite_tests PRIVATE dpilite)
 add_test(NAME dpilite_tests COMMAND dpilite_tests)
 
-# DNS tests live in their own binary so the rest of the suite stays green
-# while src/dns.cpp is still being written.
-add_executable(dpilite_dns_tests tests/main.cpp tests/test_dns.cpp)
-target_link_libraries(dpilite_dns_tests PRIVATE dpilite)
-add_test(NAME dpilite_dns_tests COMMAND dpilite_dns_tests)
